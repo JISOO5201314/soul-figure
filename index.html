@@ -506,8 +506,9 @@
     color:var(--ink-3);
   }
 
-  .actions{display:flex;gap:10px;margin-top:20px;}
-  .actions .btn-primary{flex:1.35;letter-spacing:.2em;text-indent:.2em;font-size:13.5px;padding:15px 10px;}
+  .actions{display:flex;flex-direction:column;gap:10px;margin-top:20px;}
+  .actions .btn-primary{letter-spacing:.28em;text-indent:.28em;font-size:14px;padding:16px 10px;}
+  .actions-row{display:flex;gap:10px;}
   .btn-ghost{
     flex:1;
     padding:15px 10px;
@@ -541,6 +542,79 @@
     transition:opacity .3s,transform .3s;
   }
   .toast.on{opacity:1;transform:translate(-50%,0);}
+
+  /* ---------------- 分享长图 ---------------- */
+
+  body.shot-open{overflow:hidden;}
+
+  .shot-mask{
+    position:fixed;
+    inset:0;
+    z-index:60;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+    background:rgba(17,14,11,.92);
+    -webkit-backdrop-filter:blur(4px);
+    backdrop-filter:blur(4px);
+  }
+  .shot-mask.on{display:flex;}
+
+  .shot-box{
+    width:100%;
+    max-width:400px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+    animation:screenIn .34s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .shot-tip{
+    font-size:11px;
+    letter-spacing:.14em;
+    color:#c6b698;
+    text-align:center;
+  }
+  .shot-imgwrap{
+    display:flex;
+    justify-content:center;
+    max-width:100%;
+    border:1px solid rgba(180,146,79,.42);
+    background:#131210;
+    box-shadow:0 30px 60px -40px #000;
+  }
+  .shot-imgwrap img{
+    display:block;
+    max-width:100%;
+    max-height:calc(100vh - 190px);
+    width:auto;
+    height:auto;
+  }
+  .shot-actions{display:flex;gap:10px;width:100%;}
+  .shot-actions button{
+    flex:1;
+    padding:13px 8px;
+    font-family:inherit;
+    font-size:13px;
+    letter-spacing:.18em;
+    border-radius:3px;
+    cursor:pointer;
+    transition:.2s;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #shotSave{
+    background:linear-gradient(180deg,#b23a2f,#98281f);
+    color:#fdf6e8;
+    border:1px solid var(--red-deep);
+  }
+  #shotSave:active{transform:translateY(1px);}
+  #shotClose{
+    background:transparent;
+    color:#d8cbb4;
+    border:1px solid rgba(180,146,79,.45);
+  }
+  #shotClose:hover{border-color:var(--gold);color:#f4e6ca;}
 
   @media (max-width:359px){
     .meta b{font-size:19px;}
@@ -662,16 +736,30 @@
     </div>
 
     <div class="actions">
-      <button class="btn btn-primary" id="copyBtn" type="button">复 制 分 享 文 案</button>
-      <button class="btn-ghost" id="againBtn" type="button">重 新 测 试</button>
+      <button class="btn btn-primary" id="shotBtn" type="button">生 成 分 享 长 图</button>
+      <div class="actions-row">
+        <button class="btn-ghost" id="copyBtn" type="button">复 制 文 案</button>
+        <button class="btn-ghost" id="againBtn" type="button">重 新 测 试</button>
+      </div>
     </div>
 
-    <p class="tiny">截图保存上方卡片 · 分享到小红书 / 朋友圈</p>
+    <p class="tiny">长图带二维码，适合发小红书 / 朋友圈</p>
   </section>
 
 </div>
 
 <div class="toast" id="toast">已复制</div>
+
+<div class="shot-mask" id="shotMask">
+  <div class="shot-box">
+    <p class="shot-tip" id="shotTip">长按图片可保存到相册，或点下方按钮</p>
+    <div class="shot-imgwrap"><img id="shotImg" alt="灵魂图鉴分享长图"></div>
+    <div class="shot-actions">
+      <button id="shotSave" type="button">保 存 图 片</button>
+      <button id="shotClose" type="button">关 闭</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (function(){
@@ -1186,6 +1274,11 @@
     radarNote: document.getElementById("radarNote"),
     copyBtn: document.getElementById("copyBtn"),
     againBtn: document.getElementById("againBtn"),
+    shotBtn: document.getElementById("shotBtn"),
+    shotMask: document.getElementById("shotMask"),
+    shotImg: document.getElementById("shotImg"),
+    shotSave: document.getElementById("shotSave"),
+    shotClose: document.getElementById("shotClose"),
     toast: document.getElementById("toast")
   };
 
@@ -1467,6 +1560,324 @@
     }
   }
 
+  /* ---------------- 分享长图 ---------------- */
+
+  var SHARE_URL = "https://jisoo5201314.github.io/soul-figure/";
+  var QR_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAGQCAYAAACAvzbMAAAAAklEQVR4AewaftIAAAqySURBVO3BMY5uNdcuwIelnovlyPMfhiPLOTkJOTf9g+8i7aWz4W26qn7784/f/woAPFQBgIYKADRUAKChAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGioA0PCVf8CYK/xa9+y8acwVfq17dp4Yc+WJe3beNObKE/fsPDHmCr/WPTtvqgBAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGioA0PCVD3TPzk8y5gr/rnt23jbmyhP37HySe3Y+zT07P8mYK5+kAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAw1f+A8Zc+ST37HyaMVfedM/OTzPmyhP37HySMVeeuGfnuxtz5ZPcs/OdVQCgoQIADRUAaKgAQEMFABoqANBQAYCGCgA0VACgoQIADRUAaPgK/A/37Dwx5soT9+x8kjFXnrpn54kxV564Z+eJMVfeNObKE/fs8N9WAYCGCgA0VACgoQIADRUAaKgAQEMFABoqANBQAYCGCgA0VACg4SvwP4y58p2NufK2MVfeNObKE/fsvGnMFfi/KgDQUAGAhgoANFQAoKECAA0VAGioAEBDBQAaKgDQUAGAhgoANHzlP+CeHf5d9+y8acyVJ+7ZeduYK59kzBX+3j07/DoVAGioAEBDBQAaKgDQUAGAhgoANFQAoKECAA0VAGioAEBDBQAavvKBxlzh33XPzhNjrjxxz84nGXPlqXt2nhhz5Yl7dp4Yc+WJe3aeGHPl04y5wr+nAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGr7yD7hnh+9lzJVPcs/OE2OufJp7dr6ze3bedM8O30sFABoqANBQAYCGCgA0VACgoQIADRUAaKgAQEMFABoqANBQAYCGr/wDxlx54p6dJ8Zc+Wnu2Xninp03jbnypjFXnrhn54kxV36aMVfedM/OE2Ou/DT37HxnFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGr7yD7hn55Pcs/OmMVeeuGfnqTFX3nTPzie5Z+eJMVfeNubKE/fsPDHmyhP37HySMVe+u3t2PsmYK0/cs/OmCgA0VACgoQIADRUAaKgAQEMFABoqANBQAYCGCgA0VACgoQIADV/5gcZcedM9O0+MufLUPTtPjLnyk9yz88SYK28bc+WJe3beNObKm+7ZeWLMlbfds/Od3bPzSSoA0FABgIYKADRUAKChAgANFQBoqABAQwUAGioA0FABgIYKADR85Qe6Z+dNY648cc/OU2OuPHHPzpvu2XnTmCtP3LPztnt2fpJ7dn6aMVeeuGfniTFXnrhn55NUAKChAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBo+Mo/YMyV72zMlTeNufLUPTtPjLnypnt2+Htjrjxxz853NubKE/fsfHdjrjxxz853VgGAhgoANFQAoKECAA0VAGioAEBDBQAaKgDQUAGAhgoANFQAoOG3P//4/a98mDFXnrhn54kxVz7JPTtPjbnySe7ZeWLMFX6te3beNObKE/fsvG3MlTfds/NJxlx54p6dN1UAoKECAA0VAGioAEBDBQAaKgDQUAGAhgoANFQAoKECAA0VAGj47c8/fv8rLxtz5Yl7dp4Yc+WJe3Y+yZgrP809O0+MufLEPTtPjLnyae7ZeWLMle/snp2nxlx54p6dJ8ZcedM9O99ZBQAaKgDQUAGAhgoANFQAoKECAA0VAGioAEBDBQAaKgDQUAGAhgoANPz25x+//5UPM+bKm+7ZeWLMlSfu2fk0Y6686Z6dN4258qZ7dp4ac+U7u2fniTFX3nTPztvGXHninp03jbnyxD07n6QCAA0VAGioAEBDBQAaKgDQUAGAhgoANFQAoKECAA0VAGioAEDDVz7QPTtPjLnypnt2nhhzhb835sqb7tl52z07T4y58sQ9O0+MufKme3aeGHPlbWOuPHHPzhNjrrzpnp3vrAIADRUAaKgAQEMFABoqANBQAYCGCgA0VACgoQIADRUAaKgAQMNX/gFjrjxxz86bxlx50z07bxtz5Yl7dp4Yc+VN9+w8MebKE2OufHdjrnxn9+x8mjFXnrhn54kxV9405soT9+y8qQIADRUAaKgAQEMFABoqANBQAYCGCgA0VACgoQIADRUAaKgAQMNXfqB7dj7JmCtP3bPzxJgrP8k9O59mzJXvbMyVJ+7ZeWLMFf7ePTufpAIADRUAaKgAQEMFABoqANBQAYCGCgA0VACgoQIADRUAaKgAQMNX/gPu2XlizJUn7tl50z07T4258p2NufJJxlx56p6dJ+7ZeWLMlSfu2XnTPTtPjLnytnt2Psk9O0+MufLEPTufpAIADRUAaKgAQEMFABoqANBQAYCGCgA0VACgoQIADRUAaKgAQMNX/gPGXHnTmCuf5p6dN4258sSYK0/cs/PTjLnyxD07T4y58sQ9O0+MufJpxlx50z07T4y58qYxV564Z+dNFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGn7784/f/wr/eWOufJJ7dp4Yc+VN9+w8NebKJ7ln54kxV950z86nGXPlJ7ln500VAGioAEBDBQAaKgDQUAGAhgoANFQAoKECAA0VAGioAEBDBQAavvIPGHOFX+uenSfu2XnTmCtPjLnyxD07T4y58rZ7dt405soTY648cc/OE2OuvGnMlafu2fnO7tn5zioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGioA0FABgIYKADRUAKDhKx/onp2fZMyVt4258qZ7dt405sqbxlz5NPfsPDHmyhNjrnySe3Y+zT07/P9VAKChAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBo+Mp/wJgrn+SeHX6te3beNObKU/fsPDHmypvu2XlizJU3jbny04y58sQ9O0+MufLEPTtvqgBAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGioA0PAV+B/u2XnTmCtP3LPzpnt2nhpz5U1jrjxxz84T9+y8acyVJ+7Z+TRjrrxpzJUn7tn5JBUAaKgAQEMFABoqANBQAYCGCgA0VACgoQIADRUAaKgAQEMFABq+Ar/AmCufZMyVJ+7ZeeqenSfGXHnTmCtP3LPz3Y25wr+nAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAw1f+A+7Z4e/ds/Ome3Y+yT07T4y58tQ9O0/cs/PEmCtP3LPzpjFX3jTmylP37LxpzJUn7tl5YsyV76wCAA0VAGioAEBDBQAaKgDQUAGAhgoANFQAoKECAA0VAGioAEDDVz7QmCv8WmOufGf37Dwx5sp3d8/OJ7ln54kxV564Z+fT3LPzxJgrT9yz851VAKChAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBo+O3PP37/KwDwUAUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBoqABAQwUAGioA0FABgIYKADRUAKChAgANFQBo+H+c3zCOtHoT+wAAAABJRU5ErkJggg==";
+  var FONT_SERIF = '"Songti SC","STSong","Noto Serif SC","SimSun",serif';
+  var FONT_KAI = '"Kaiti SC","KaiTi","STKaiti","Songti SC",serif';
+
+  var qrImg = new Image();
+  var qrReady = false;
+  qrImg.onload = function(){ qrReady = true; };
+  qrImg.src = QR_SRC;
+
+  function setFont(ctx, size, weight, family){
+    ctx.font = (weight || "400") + " " + size + "px " + (family || FONT_SERIF);
+  }
+
+  function spacedText(ctx, text, x, y, spacing, align){
+    var chars = String(text).split("");
+    var w = 0, i;
+    for (i = 0; i < chars.length; i++) w += ctx.measureText(chars[i]).width + (i ? spacing : 0);
+    if (align === "center") x -= w / 2;
+    else if (align === "right") x -= w;
+    var old = ctx.textAlign;
+    ctx.textAlign = "left";
+    for (i = 0; i < chars.length; i++){
+      ctx.fillText(chars[i], x, y);
+      x += ctx.measureText(chars[i]).width + spacing;
+    }
+    ctx.textAlign = old;
+  }
+
+  function wrapText(ctx, text, maxW){
+    var lines = [], cur = "", i;
+    for (i = 0; i < text.length; i++){
+      var ch = text.charAt(i);
+      if (ch === "\n"){ lines.push(cur); cur = ""; continue; }
+      var test = cur + ch;
+      if (cur && ctx.measureText(test).width > maxW){ lines.push(cur); cur = ch; }
+      else { cur = test; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function roundRect(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawCorner(ctx, x, y, sx, sy){
+    var len = 26;
+    ctx.beginPath();
+    ctx.moveTo(x, y + sy * len);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + sx * len, y);
+    ctx.strokeStyle = "rgba(216,189,132,.8)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  /* 把结果渲染成竖版长图：宽 1080，高度随文案自适应，约 4:5 到 3:4 */
+  function buildShareImage(){
+    var f = lastResult.figure;
+    var W = 1080;
+    var L = 84, R = W - 84, CW = R - L;
+
+    /* 先量一遍文字，算出画布高度，避免底部留大片空白 */
+    var gauge = document.createElement("canvas").getContext("2d");
+
+    setFont(gauge, 40, "400", FONT_KAI);
+    var qText = "「" + f.quote + "」";
+    var qLines = wrapText(gauge, qText, CW - 6);
+    if (qLines.length > 3){
+      qLines = qLines.slice(0, 3);
+      qLines[2] = qLines[2].slice(0, Math.max(1, qLines[2].length - 1)) + "…」";
+    }
+
+    setFont(gauge, 28, "400");
+    var sBlocks = f.strengths.map(function(s){ return wrapText(gauge, s, CW - 44); });
+    var sLineCount = sBlocks.reduce(function(a, b){ return a + b.length; }, 0);
+
+    var pillTop = 462, pillH = 54;
+    setFont(gauge, 23, "400");
+    var tagRows = 1, tagX = L;
+    f.tags.forEach(function(t){
+      var tw = gauge.measureText(t).width + 42;
+      if (tagX + tw > R){ tagRows += 1; tagX = L; }
+      tagX += tw + 16;
+    });
+
+    var qTop = pillTop + tagRows * pillH + (tagRows - 1) * 14 + 78;
+    var dy = qTop + (qLines.length - 1) * 66 + 64;
+    var sStart = dy + 58 + 56;
+    var sEnd = sStart + sLineCount * 46 + (sBlocks.length - 1) * 14;
+    var BT = sEnd + 76;
+    var H = BT + 330;
+
+    var cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = H;
+    var ctx = cv.getContext("2d");
+
+    var bg = ctx.createLinearGradient(0, 0, W * .7, H);
+    bg.addColorStop(0, "#2a241a");
+    bg.addColorStop(.42, "#1b1813");
+    bg.addColorStop(1, "#100f0c");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    var glow = ctx.createRadialGradient(W * .86, 40, 0, W * .86, 40, 560);
+    glow.addColorStop(0, "rgba(180,146,79,.22)");
+    glow.addColorStop(1, "rgba(180,146,79,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, 700);
+
+    var foot = ctx.createRadialGradient(W * .5, H + 60, 0, W * .5, H + 60, 520);
+    foot.addColorStop(0, "rgba(168,52,42,.15)");
+    foot.addColorStop(1, "rgba(168,52,42,0)");
+    ctx.fillStyle = foot;
+    ctx.fillRect(0, H - 520, W, 520);
+
+    ctx.strokeStyle = "rgba(180,146,79,.52)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(36, 36, W - 72, H - 72);
+    ctx.strokeStyle = "rgba(180,146,79,.15)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(52, 52, W - 104, H - 104);
+    drawCorner(ctx, 52, 52, 1, 1);
+    drawCorner(ctx, W - 52, 52, -1, 1);
+    drawCorner(ctx, 52, H - 52, 1, -1);
+    drawCorner(ctx, W - 52, H - 52, -1, -1);
+
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+
+    setFont(ctx, 24, "400");
+    ctx.fillStyle = "rgba(226,205,166,.58)";
+    spacedText(ctx, "灵魂对照 · 十四故人", L, 142, 9);
+
+    setFont(ctx, 30, "400");
+    ctx.fillStyle = "rgba(216,189,132,.92)";
+    spacedText(ctx, f.type + " · " + f.era, L, 212, 4);
+
+    setFont(ctx, 126, "600");
+    ctx.fillStyle = "#f7efdd";
+    ctx.fillText(f.name, L - 6, 344);
+
+    setFont(ctx, 26, "400");
+    ctx.fillStyle = "rgba(226,205,166,.55)";
+    spacedText(ctx, f.alias, L, 398, 4);
+
+    // 朱印
+    ctx.save();
+    ctx.translate(R - 58, 240);
+    ctx.rotate(-5 * Math.PI / 180);
+    ctx.fillStyle = "#a8342a";
+    ctx.fillRect(-52, -52, 104, 104);
+    ctx.fillStyle = "#fff4e2";
+    setFont(ctx, 50, "600");
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(f.seal, 0, 3);
+    ctx.restore();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    // 标签
+    var px = L;
+    setFont(ctx, 23, "400");
+    f.tags.forEach(function(t){
+      var tw = ctx.measureText(t).width + 42;
+      if (px + tw > R){ px = L; pillTop += pillH + 14; }
+      roundRect(ctx, px, pillTop, tw, pillH, pillH / 2);
+      ctx.fillStyle = "rgba(180,146,79,.10)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(180,146,79,.46)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#e2cfa6";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t, px + tw / 2, pillTop + pillH / 2 + 1);
+      px += tw + 16;
+    });
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    // 专属文案
+    setFont(ctx, 40, "400", FONT_KAI);
+    ctx.fillStyle = "#eadab9";
+    qLines.forEach(function(ln, i){
+      ctx.fillText(ln, L, qTop + i * 66);
+    });
+
+    ctx.strokeStyle = "rgba(180,146,79,.26)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(L, dy);
+    ctx.lineTo(R, dy);
+    ctx.stroke();
+
+    // 隐藏优势
+    var sy = sStart;
+    setFont(ctx, 22, "400");
+    ctx.fillStyle = "rgba(216,189,132,.7)";
+    spacedText(ctx, "隐藏优势", L, dy + 58, 8);
+    setFont(ctx, 28, "400");
+    sBlocks.forEach(function(lines){
+      lines.forEach(function(ln, i){
+        if (i === 0){
+          ctx.fillStyle = "rgba(180,146,79,.9)";
+          ctx.fillText("◆", L, sy);
+        }
+        ctx.fillStyle = "rgba(241,232,214,.88)";
+        ctx.fillText(ln, L + 36, sy);
+        sy += 46;
+      });
+      sy += 14;
+    });
+
+    var by = BT;
+    ctx.strokeStyle = "rgba(180,146,79,.2)";
+    ctx.beginPath();
+    ctx.moveTo(L, by);
+    ctx.lineTo(R, by);
+    ctx.stroke();
+
+    // 二维码
+    var qrS = 168, qrX = R - qrS, qrY = BT + 52;
+    if (qrReady){
+      ctx.drawImage(qrImg, qrX, qrY, qrS, qrS);
+    } else {
+      ctx.fillStyle = "#f4efe4";
+      ctx.fillRect(qrX, qrY, qrS, qrS);
+      ctx.fillStyle = "#6b6355";
+      setFont(ctx, 20, "400");
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("二维码", qrX + qrS / 2, qrY + qrS / 2);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+    }
+    ctx.strokeStyle = "rgba(180,146,79,.4)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(qrX - .5, qrY - .5, qrS + 1, qrS + 1);
+
+    setFont(ctx, 21, "400");
+    ctx.fillStyle = "rgba(226,205,166,.55)";
+    spacedText(ctx, "灵魂相似度", L, BT + 62, 6);
+
+    setFont(ctx, 66, "600");
+    ctx.fillStyle = "#e9cc8f";
+    ctx.fillText(lastResult.rate + "%", L - 2, BT + 134);
+
+    setFont(ctx, 22, "400");
+    ctx.fillStyle = "rgba(226,205,166,.62)";
+    ctx.fillText("扫码或长按识别二维码", L, BT + 194);
+
+    setFont(ctx, 24, "600");
+    ctx.fillStyle = "#f4efe4";
+    ctx.fillText("测出你的灵魂是哪位故人", L, BT + 240);
+
+    return cv;
+  }
+
+  function showToast(msg){
+    el.toast.textContent = msg;
+    el.toast.classList.add("on");
+    window.clearTimeout(showToast._t);
+    showToast._t = window.setTimeout(function(){ el.toast.classList.remove("on"); }, 1800);
+  }
+
+  function closeShot(){
+    el.shotMask.classList.remove("on");
+    document.body.classList.remove("shot-open");
+  }
+
+  el.shotBtn.addEventListener("click", function(){
+    if (!lastResult) return;
+    var cv;
+    try {
+      cv = buildShareImage();
+      el.shotImg.src = cv.toDataURL("image/png");
+    } catch (err){
+      showToast("生成失败，可直接截图保存");
+      return;
+    }
+    document.body.classList.add("shot-open");
+    el.shotMask.classList.add("on");
+  });
+
+  el.shotSave.addEventListener("click", function(){
+    var src = el.shotImg.getAttribute("src");
+    if (!src) return;
+    var a = document.createElement("a");
+    a.href = src;
+    a.download = "灵魂图鉴-" + (lastResult ? lastResult.figure.name : "结果") + ".png";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast("已保存，去相册看看");
+  });
+
+  el.shotClose.addEventListener("click", closeShot);
+
+  el.shotMask.addEventListener("click", function(e){
+    if (e.target === el.shotMask) closeShot();
+  });
+
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && el.shotMask.classList.contains("on")) closeShot();
+  });
+
   /* ---------------- 交互 ---------------- */
 
   el.startBtn.addEventListener("click", function(){
@@ -1495,11 +1906,11 @@
     var f = lastResult.figure;
     var text = "我的灵魂对应：" + f.name + "（" + f.era + "·" + f.type + "）\n"
       + "「" + f.quote + "」\n"
-      + "灵魂相似度 " + lastResult.rate + "%｜来自《测测你的灵魂对应哪位中国历史人物》";
+      + "灵魂相似度 " + lastResult.rate + "%\n"
+      + "你也来测测：" + SHARE_URL;
 
     function done(){
-      el.toast.classList.add("on");
-      window.setTimeout(function(){ el.toast.classList.remove("on"); }, 1600);
+      showToast("文案已复制");
     }
 
     if (navigator.clipboard && navigator.clipboard.writeText){
